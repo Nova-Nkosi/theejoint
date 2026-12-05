@@ -2,6 +2,16 @@
   var btn = document.querySelector('.hamburger');
   var overlay = document.getElementById('overlay');
   if(!btn || !overlay) return;
+  
+  // Inject the new Dossiers link before the Login button
+  var loginBtn = overlay.querySelector('.login-btn');
+  if (loginBtn && !overlay.innerHTML.includes('dossiers.html')) {
+      var newLink = document.createElement('a');
+      newLink.href = 'dossiers.html';
+      newLink.innerText = 'Character Files';
+      overlay.insertBefore(newLink, loginBtn);
+  }
+
   function setOpen(open){
     btn.setAttribute('aria-expanded', open);
     overlay.classList.toggle('open', open);
