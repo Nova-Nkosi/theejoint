@@ -29,41 +29,79 @@
     <script src="assets/nav.js"></script>
     <script>
         var client = window.supabaseClient;
+        
+        // LOAD MEMORIES WITH NICKNAMES
         async function loadMemories() {
-            var { data, error } = await client.from('memories').select('*').order('created_at', { ascending: false });
+            // We ask Supabase to join the 'profiles' table using the user_id
+            var { data, error } = await client
+                .from('memories')
+                .select(`
+                    *,
+                    profiles (nickname)
+                `)
+                .order('created_at', { ascending: false });
+                
             var grid = document.getElementById('memory-grid');
             document.getElementById('loading-memories').style.display = 'none';
+            
             if (error) { grid.innerHTML = '<p style="color: var(--red);">Error loading: ' + error.message + '</p>'; return; }
             if (data.length === 0) { grid.innerHTML = '<p style="font-style: italic; color: var(--text-secondary);">No memories pinned yet.</p>'; return; }
+            
             var htmlString = '';
             for (var i = 0; i < data.length; i++) {
                 var item = data[i];
-                htmlString += '<div class="polaroid"><img src="' + item.image_url + '" alt="' + item.title + '"><p class="polaroid-title">' + item.title + '</p><p class="polaroid-author">Pinned by A Regular</p></div>';
+                var authorName = item.profiles ? item.profiles.nickname : 'A Regular';
+                
+                htmlString += '<div class="polaroid">';
+                htmlString += '<img src="' + item.image_url + '" alt="' + item.title + '">';
+                htmlString += '<p class="polaroid-title">' + item.title + '</p>';
+                htmlString += '<p class="polaroid-author">Pinned by ' + authorName + '</p>'; 
+                htmlString += '</div>';
             }
             grid.innerHTML = htmlString;
         }
+
+        // CHECK LOGIN
         async function checkAuthForUpload() {
             var { data } = await client.auth.getUser();
             if (data.user) { document.getElementById('upload-box').style.display = 'block'; }
             loadMemories();
         }
+
+        // UPLOAD IMAGE AND SAVE USER_ID
         document.getElementById('upload-btn').addEventListener('click', async () => {
             var title = document.getElementById('memory-title').value;
             var fileInput = document.getElementById('memory-image');
             var file = fileInput.files[0];
             var msg = document.getElementById('upload-msg');
             var btn = document.getElementById('upload-btn');
+            
             if (!title || !file) { msg.style.color = 'var(--red)'; msg.innerText = 'Please provide a caption and choose an image.'; return; }
+            
+            var userResponse = await client.auth.getUser();
+            if (!userResponse.data.user) { msg.style.color = 'var(--red)'; msg.innerText = 'You must be logged in.'; return; }
+            
             btn.innerText = 'Uploading...'; msg.innerText = '';
             var fileExt = file.name.split('.').pop();
             var fileName = Date.now() + '.' + fileExt;
+            
             var { data: uploadData, error: uploadError } = await client.storage.from('photos').upload(fileName, file);
             if (uploadError) { msg.style.color = 'var(--red)'; msg.innerText = 'Upload failed: ' + uploadError.message; btn.innerText = 'Pin to the Wall'; return; }
+            
             var { data: urlData } = client.storage.from('photos').getPublicUrl(fileName);
-            var { error: dbError } = await client.from('memories').insert([{ title: title, image_url: urlData.publicUrl }]);
-            if (dbError) { msg.style.color = 'var(--red)'; msg.innerText = 'Database error: ' + dbError.message; } else { msg.style.color = 'var(--green)'; msg.innerText = 'Memory pinned successfully!'; document.getElementById('memory-title').value = ''; fileInput.value = ''; loadMemories(); }
+            
+            // Notice we are now saving the user_id here
+            var { error: dbError } = await client.from('memories').insert([{ 
+                title: title, 
+                image_url: urlData.publicUrl,
+                user_id: userResponse.data.user.id 
+            }]);
+
+            if (dbError) { msg.style.color = 'var(--red)'; msg.innerText = 'Database error: ' + dbError.message; } 
+            else { msg.style.color = 'var(--green)'; msg.innerText = 'Memory pinned successfully!'; document.getElementById('memory-title').value = ''; fileInput.value = ''; loadMemories(); }
             btn.innerText = 'Pin to the Wall';
         });
+
         checkAuthForUpload();
     </script>
 </body>
