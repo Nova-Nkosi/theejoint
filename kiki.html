@@ -4,7 +4,7 @@
 <body>
     <div class="bg-bubbles" aria-hidden="true"><div class="bubble bubble-1"></div><div class="bubble bubble-2"></div><div class="bubble bubble-3"></div><div class="bubble bubble-4"></div><div class="bubble bubble-5"></div></div>
     <div class="topbar"><div class="wrap"><a class="brand" href="index.html">Charlie's</a><button class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="overlay"><span></span><span></span><span></span></button></div></div>
-    <nav class="overlay" id="overlay" aria-label="Main menu"><a href="index.html">Home</a><a href="members.html" class="active">Member List</a><a href="memories.html">Wall of Memories</a><a href="calendar.html">Group Calendar</a><a href="facts.html">#DidYouKnow</a><a href="confessions.html">Confessions</a><a href="locations.html">Locations</a><a href="contact.html">Contact Us</a><a href="login.html" class="login-btn">Staff Login</a></nav>
+    <nav class="overlay" id="overlay" aria-label="Main menu"><a href="index.html">Home</a><a href="members.html" class="active">Member List</a><a href="memories.html">Wall of Memories</a><a href="calendar.html">Group Calendar</a><a href="facts.html">#DidYouKnow</a><a href="confessions.html">Confessions</a><a href="locations.html">Locations</a><a href="contact.html">Contact Us</a><a href="dossiers.html">Character Files</a><a href="login.html" class="login-btn">Staff Login</a></nav>
     <header class="page-head"><p class="kicker">The Regulars</p><h1>Member File</h1></header>
     <main><div class="wrap">
         <div class="file-container"><p class="file-header">Kiki's File</p><p class="file-bio">Beetroot's other girlie in the group. Random, fun and quirky — the energy the table needs.</p><p class="file-order">Order: Something off-menu, invented on the spot.</p></div>
@@ -12,4 +12,23 @@
     </div></main>
     <footer><div class="wrap"><p>Developed by Nova, 2026</p></div></footer>
     <script src="assets/nav.js"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="assets/supabase.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            var client = window.supabaseClient;
+            var pageTitle = document.title.split("'")[0].trim();
+            var { data } = await client.from('dossiers').select('*').eq('member_name', pageTitle);
+            if (data && data.length > 0) {
+                var container = document.querySelector('.file-container');
+                var pdfHtml = '<div style="margin-top: 40px; border-top: 2px dashed var(--border-color); padding-top: 20px; text-align: left;">';
+                pdfHtml += '<h3 style="font-family: var(--font-display); color: var(--purple); margin-bottom: 16px;">Character Files</h3>';
+                for (var i = 0; i < data.length; i++) {
+                    var item = data[i]; var dateStr = new Date(item.created_at).toLocaleDateString();
+                    pdfHtml += '<a href="' + item.pdf_url + '" target="_blank" style="display: block; background: var(--bg-base); border: 1px solid var(--border-color); padding: 16px; border-radius: 8px; margin-bottom: 12px; text-decoration: none; color: var(--text-primary); font-weight: 700;">📄 Open Dossier <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: normal; float: right;">' + dateStr + '</span></a>';
+                }
+                pdfHtml += '</div>'; container.innerHTML += pdfHtml;
+            }
+        });
+    </script>
 </body></html>
