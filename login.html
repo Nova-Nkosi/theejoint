@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Staff Only &middot; Charlie's</title><link rel="stylesheet" href="assets/style.css">
+    <style>
+        .login-container { max-width: 420px; margin: 40px auto; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px; padding: 32px; animation: slideFadeIn 0.6s ease forwards; }
+        .error-msg { display: none; color: var(--red); font-size: 0.85rem; margin-bottom: 16px; text-align: center; font-weight: 700; }
+        .toggle-text { text-align: center; font-size: 0.85rem; margin-top: 24px; color: var(--text-secondary); }
+        .toggle-text a { color: var(--blue); cursor: pointer; text-decoration: underline; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <div class="bg-bubbles" aria-hidden="true"><div class="bubble bubble-1"></div><div class="bubble bubble-2"></div><div class="bubble bubble-3"></div><div class="bubble bubble-4"></div><div class="bubble bubble-5"></div></div>
+    <div class="topbar"><div class="wrap"><a class="brand" href="index.html">Charlie's</a><button class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="overlay"><span></span><span></span><span></span></button></div></div>
+    <nav class="overlay" id="overlay" aria-label="Main menu">
+        <a href="index.html">Home</a><a href="members.html">Member List</a><a href="memories.html">Wall of Memories</a><a href="calendar.html">Group Calendar</a><a href="facts.html">#DidYouKnow</a><a href="confessions.html">Confessions</a><a href="locations.html">Locations</a><a href="contact.html">Contact Us</a><a href="login.html" class="login-btn active">Staff Login</a>
+    </nav>
+    <header class="page-head"><p class="kicker">Private Area</p><h1>Staff Only</h1></header>
+    <main><div class="wrap"><div class="login-container">
+        <h3 id="form-title" style="color: var(--purple); margin-bottom: 24px;">Log In</h3>
+        <p id="error-msg" class="error-msg"></p>
+        <form onsubmit="event.preventDefault();">
+            <label for="email">Email</label><input type="email" id="email" placeholder="you@example.com" required>
+            <label for="password">Password</label><input type="password" id="password" placeholder="••••••••" required>
+            <button type="button" id="action-btn" style="margin-top: 8px;">Enter</button>
+        </form>
+        <p class="toggle-text"><span id="toggle-prompt">Need an account?</span> <a id="toggle-link">Sign up here</a></p>
+    </div></div></main>
+    <footer><div class="wrap"><p>Developed by Nova, 2026</p></div></footer>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="assets/supabase.js"></script>
+    <script src="assets/nav.js"></script>
+    <script>
+        var client = window.supabaseClient;
+        var isSignUp = false;
+        var btn = document.getElementById('action-btn');
+        var err = document.getElementById('error-msg');
+        var toggleLink = document.getElementById('toggle-link');
+        toggleLink.addEventListener('click', function() {
+            isSignUp = !isSignUp; err.style.display = 'none';
+            document.getElementById('form-title').textContent = isSignUp ? 'Create Account' : 'Log In';
+            btn.textContent = isSignUp ? 'Sign Up' : 'Enter';
+            document.getElementById('toggle-prompt').textContent = isSignUp ? 'Already have an account?' : 'Need an account?';
+            toggleLink.textContent = isSignUp ? 'Log in here' : 'Sign up here';
+        });
+        btn.addEventListener('click', async function() {
+            var email = document.getElementById('email').value;
+            var password = document.getElementById('password').value;
+            if (!email || !password) { err.textContent = 'Please enter both email and password.'; err.style.display = 'block'; return; }
+            btn.textContent = 'Checking...'; err.style.display = 'none';
+            try {
+                if (isSignUp) {
+                    var { error } = await client.auth.signUp({ email, password });
+                    if (error) throw error;
+                    alert("Account created! You can now log in."); toggleLink.click();
+                } else {
+                    var { error } = await client.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                    window.location.href = 'confessions.html';
+                }
+            } catch (error) { err.textContent = error.message; err.style.display = 'block'; btn.textContent = isSignUp ? 'Sign Up' : 'Enter'; }
+        });
+    </script>
+</body>
+</html>
