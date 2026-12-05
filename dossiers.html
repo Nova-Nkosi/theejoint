@@ -52,9 +52,9 @@
         <section style="border-top: none;">
             <div class="wrap">
                 
-                <!-- Upload Form (Only shows if logged in) -->
+                <!-- Upload Form (Only shows for Admin) -->
                 <div class="upload-box" id="upload-box">
-                    <h3 style="font-family: var(--font-display); margin-bottom: 16px; color: var(--purple);">Upload a New File</h3>
+                    <h3 style="font-family: var(--font-display); margin-bottom: 16px; color: var(--purple);">Upload a New File (Admin Only)</h3>
                     <label>Character Name</label>
                     <input type="text" id="char-name" placeholder="e.g. Nova">
                     <label>Select PDF Document</label>
@@ -80,27 +80,21 @@
     <script>
         var client = window.supabaseClient;
 
-        // 1. Load the PDFs
+        // --- YOUR ADMIN ID IS SECURELY HERE ---
+        var adminId = 'f7c370b0-ea1b-4421-bbc8-23007ac07e3e'; 
+
         async function loadDossiers() {
             var { data, error } = await client.from('dossiers').select('*').order('created_at', { ascending: false });
             var grid = document.getElementById('dossier-grid');
             document.getElementById('loading-files').style.display = 'none';
 
-            if (error) { 
-                grid.innerHTML = '<p style="color: var(--red); font-weight: bold;">Error: ' + error.message + '</p>'; 
-                return; 
-            }
-            if (data.length === 0) { 
-                grid.innerHTML = '<p style="font-style: italic; color: var(--text-secondary); text-align: center; width: 100%;">No character files uploaded yet.</p>'; 
-                return; 
-            }
+            if (error) { grid.innerHTML = '<p style="color: var(--red); font-weight: bold;">Error: ' + error.message + '</p>'; return; }
+            if (data.length === 0) { grid.innerHTML = '<p style="font-style: italic; color: var(--text-secondary); text-align: center; width: 100%;">No character files uploaded yet.</p>'; return; }
 
             var htmlString = '';
             for (var i = 0; i < data.length; i++) {
                 var item = data[i];
                 var dateStr = new Date(item.created_at).toLocaleDateString();
-                
-                // Opens the PDF in a new tab
                 htmlString += '<a href="' + item.pdf_url + '" target="_blank" class="dossier-card">';
                 htmlString += '<div class="pdf-icon">📄</div>';
                 htmlString += '<div class="dossier-name">' + item.character_name + '</div>';
@@ -110,16 +104,15 @@
             grid.innerHTML = htmlString;
         }
 
-        // 2. Check Auth
         async function checkAuth() {
             var { data } = await client.auth.getUser();
-            if (data.user) { 
+            // Only show the upload box if the logged-in user ID matches your admin ID
+            if (data.user && data.user.id === adminId) { 
                 document.getElementById('upload-box').style.display = 'block'; 
             }
             loadDossiers();
         }
 
-        // 3. Handle Upload
         document.getElementById('upload-btn').addEventListener('click', async () => {
             var charName = document.getElementById('char-name').value;
             var fileInput = document.getElementById('pdf-file');
@@ -127,50 +120,20 @@
             var msg = document.getElementById('upload-msg');
             var btn = document.getElementById('upload-btn');
 
-            if (!charName || !file) {
-                msg.style.color = 'var(--red)';
-                msg.innerText = 'Please enter a name and select a PDF.';
-                return;
-            }
+            if (!charName || !file) { msg.style.color = 'var(--red)'; msg.innerText = 'Please enter a name and select a PDF.'; return; }
 
-            btn.innerText = 'Uploading...';
-            msg.innerText = '';
-
-            // Create a safe file name
+            btn.innerText = 'Uploading...'; msg.innerText = '';
             var safeName = charName.toLowerCase().replace(/[^a-z0-9]/g, '-');
             var fileName = safeName + '-' + Date.now() + '.pdf';
 
-            // Upload to Supabase Storage
-            var { data: uploadData, error: uploadError } = await client.storage
-                .from('dossiers')
-                .upload(fileName, file);
+            var { data: uploadData, error: uploadError } = await client.storage.from('dossiers').upload(fileName, file);
+            if (uploadError) { msg.style.color = 'var(--red)'; msg.innerText = 'Upload failed: ' + uploadError.message; btn.innerText = 'Upload File'; return; }
 
-            if (uploadError) {
-                msg.style.color = 'var(--red)';
-                msg.innerText = 'Upload failed: ' + uploadError.message;
-                btn.innerText = 'Upload File';
-                return;
-            }
-
-            // Get public URL
             var { data: urlData } = client.storage.from('dossiers').getPublicUrl(fileName);
+            var { error: dbError } = await client.from('dossiers').insert([{ character_name: charName, pdf_url: urlData.publicUrl }]);
 
-            // Save to database
-            var { error: dbError } = await client.from('dossiers').insert([{
-                character_name: charName,
-                pdf_url: urlData.publicUrl
-            }]);
-
-            if (dbError) {
-                msg.style.color = 'var(--red)';
-                msg.innerText = 'Database error: ' + dbError.message;
-            } else {
-                msg.style.color = 'var(--green)';
-                msg.innerText = 'File uploaded successfully!';
-                document.getElementById('char-name').value = '';
-                fileInput.value = '';
-                loadDossiers();
-            }
+            if (dbError) { msg.style.color = 'var(--red)'; msg.innerText = 'Database error: ' + dbError.message; } 
+            else { msg.style.color = 'var(--green)'; msg.innerText = 'File uploaded successfully!'; document.getElementById('char-name').value = ''; fileInput.value = ''; loadDossiers(); }
             btn.innerText = 'Upload File';
         });
 
