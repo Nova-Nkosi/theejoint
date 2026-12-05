@@ -24,33 +24,41 @@
         </div>
     </div></main>
     <footer><div class="wrap"><p>Developed by Nova, 2026</p></div></footer>
+    
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="assets/supabase.js"></script>
     <script src="assets/nav.js"></script>
     <script>
         var client = window.supabaseClient;
         
-        // LOAD MEMORIES WITH NICKNAMES
         async function loadMemories() {
-            // We ask Supabase to join the 'profiles' table using the user_id
-            var { data, error } = await client
+            // 1. Get the memories
+            var { data: memories, error: memError } = await client
                 .from('memories')
-                .select(`
-                    *,
-                    profiles (nickname)
-                `)
+                .select('*')
                 .order('created_at', { ascending: false });
                 
             var grid = document.getElementById('memory-grid');
             document.getElementById('loading-memories').style.display = 'none';
             
-            if (error) { grid.innerHTML = '<p style="color: var(--red);">Error loading: ' + error.message + '</p>'; return; }
-            if (data.length === 0) { grid.innerHTML = '<p style="font-style: italic; color: var(--text-secondary);">No memories pinned yet.</p>'; return; }
+            if (memError) { grid.innerHTML = '<p style="color: var(--red);">Error loading: ' + memError.message + '</p>'; return; }
+            if (memories.length === 0) { grid.innerHTML = '<p style="font-style: italic; color: var(--text-secondary);">No memories pinned yet.</p>'; return; }
             
+            // 2. Get all profiles to create a quick "phonebook"
+            var { data: profiles } = await client.from('profiles').select('id, nickname');
+            var phonebook = {};
+            if (profiles) {
+                for (var p = 0; p < profiles.length; p++) {
+                    phonebook[profiles[p].id] = profiles[p].nickname;
+                }
+            }
+            
+            // 3. Build the HTML
             var htmlString = '';
-            for (var i = 0; i < data.length; i++) {
-                var item = data[i];
-                var authorName = item.profiles ? item.profiles.nickname : 'A Regular';
+            for (var i = 0; i < memories.length; i++) {
+                var item = memories[i];
+                // Look up the nickname from our phonebook
+                var authorName = item.user_id && phonebook[item.user_id] ? phonebook[item.user_id] : 'A Regular';
                 
                 htmlString += '<div class="polaroid">';
                 htmlString += '<img src="' + item.image_url + '" alt="' + item.title + '">';
@@ -61,14 +69,12 @@
             grid.innerHTML = htmlString;
         }
 
-        // CHECK LOGIN
         async function checkAuthForUpload() {
             var { data } = await client.auth.getUser();
             if (data.user) { document.getElementById('upload-box').style.display = 'block'; }
             loadMemories();
         }
 
-        // UPLOAD IMAGE AND SAVE USER_ID
         document.getElementById('upload-btn').addEventListener('click', async () => {
             var title = document.getElementById('memory-title').value;
             var fileInput = document.getElementById('memory-image');
@@ -90,7 +96,6 @@
             
             var { data: urlData } = client.storage.from('photos').getPublicUrl(fileName);
             
-            // Notice we are now saving the user_id here
             var { error: dbError } = await client.from('memories').insert([{ 
                 title: title, 
                 image_url: urlData.publicUrl,
