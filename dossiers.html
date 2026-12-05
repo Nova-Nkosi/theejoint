@@ -15,7 +15,6 @@
         .pdf-icon { font-size: 3rem; margin-bottom: 16px; }
         .dossier-name { font-family: var(--font-display); font-size: 1.2rem; font-weight: 800; color: var(--purple); }
         .dossier-date { font-size: 0.75rem; color: var(--text-secondary); margin-top: 8px; text-transform: uppercase; letter-spacing: 1px; }
-        
         .upload-box { background: var(--bg-surface); border: 2px dashed var(--border-color); border-radius: 12px; padding: 32px; margin-bottom: 40px; display: none; }
     </style>
 </head>
@@ -55,7 +54,6 @@
         <section style="border-top: none;">
             <div class="wrap">
                 
-                <!-- Upload Form (Only shows for Admin) -->
                 <div class="upload-box" id="upload-box">
                     <h3 style="font-family: var(--font-display); margin-bottom: 16px; color: var(--purple);">Upload a New File (Admin Only)</h3>
                     
@@ -79,7 +77,6 @@
                     <p id="upload-msg" style="margin-top: 12px; font-size: 0.85rem; font-weight: 700;"></p>
                 </div>
 
-                <!-- The List of Files -->
                 <div id="loading-files" style="font-style: italic; color: var(--text-secondary); text-align: center;">Loading character files...</div>
                 <div id="dossier-container"></div>
 
@@ -105,7 +102,6 @@
             if (error) { container.innerHTML = '<p style="color: var(--red); font-weight: bold;">Error: ' + error.message + '</p>'; return; }
             if (data.length === 0) { container.innerHTML = '<p style="font-style: italic; color: var(--text-secondary); text-align: center; width: 100%;">No character files uploaded yet.</p>'; return; }
 
-            // Group the files by member_name
             var groupedData = {};
             for (var i = 0; i < data.length; i++) {
                 var item = data[i];
@@ -114,7 +110,6 @@
                 groupedData[name].push(item);
             }
 
-            // Build the HTML
             var htmlString = '';
             for (var member in groupedData) {
                 htmlString += '<div class="member-group">';
@@ -130,7 +125,6 @@
                     htmlString += '<div class="dossier-date">Uploaded: ' + dateStr + '</div>';
                     htmlString += '</a>';
                 }
-                
                 htmlString += '</div></div>';
             }
             container.innerHTML = htmlString;
@@ -162,7 +156,6 @@
 
             var { data: urlData } = client.storage.from('dossiers').getPublicUrl(fileName);
             
-            // Save member_name and the file link
             var { error: dbError } = await client.from('dossiers').insert([{ 
                 member_name: charName, 
                 pdf_url: urlData.publicUrl 
