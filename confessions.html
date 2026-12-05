@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>The Diary &middot; Charlie's</title><link rel="stylesheet" href="assets/style.css">
+    <style>
+        #loading { text-align: center; padding: 40px; font-style: italic; color: var(--text-secondary); }
+        #confessions-area { display: none; }
+        @keyframes slideUpFade { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: slideUpFade 0.4s ease-out forwards; }
+        .confession-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+        .confession-card { background: var(--purple); color: white; border-left: 5px solid var(--orange); padding: 24px; margin-bottom: 16px; border-radius: 0 12px 12px 0; box-shadow: 0 4px 15px rgba(106, 76, 147, 0.2); }
+        .confession-date { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--orange); margin-bottom: 12px; }
+        .post-box { background: var(--bg-surface); border: 1px solid var(--border-color); padding: 24px; border-radius: 12px; margin-bottom: 40px; }
+        #logout-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 8px 16px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; cursor: pointer; width: auto; }
+        #logout-btn:hover { border-color: var(--red); color: var(--red); background: transparent; box-shadow: none; transform: none; }
+    </style>
+</head>
+<body>
+    <div class="bg-bubbles" aria-hidden="true"><div class="bubble bubble-1"></div><div class="bubble bubble-2"></div><div class="bubble bubble-3"></div><div class="bubble bubble-4"></div><div class="bubble bubble-5"></div></div>
+    <div class="topbar"><div class="wrap"><a class="brand" href="index.html">Charlie's</a><button class="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="overlay"><span></span><span></span><span></span></button></div></div>
+    <nav class="overlay" id="overlay" aria-label="Main menu">
+        <a href="index.html">Home</a><a href="members.html">Member List</a><a href="memories.html">Wall of Memories</a><a href="calendar.html">Group Calendar</a><a href="facts.html">#DidYouKnow</a><a href="confessions.html" class="active">Confessions</a><a href="locations.html">Locations</a><a href="contact.html">Contact Us</a><a href="login.html" class="login-btn">Staff Login</a>
+    </nav>
+    <header class="page-head"><p class="kicker">Private Area</p><h1>The Diary</h1></header>
+    <main><div class="wrap">
+        <div id="loading">Checking your ID...</div>
+        <div id="confessions-area">
+            <div class="confession-header"><h2 style="margin: 0; font-size: 1.4rem;">Recent Entries</h2><button id="logout-btn">Log out</button></div>
+            <div class="post-box">
+                <label for="new-confession">Drop a secret (Anonymous)</label>
+                <textarea id="new-confession" placeholder="What's on your mind?..." rows="4"></textarea>
+                <button type="button" id="submit-btn">Post Confession</button>
+            </div>
+            <div id="list-area"></div>
+        </div>
+    </div></main>
+    <footer><div class="wrap"><p>Developed by Nova, 2026</p></div></footer>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="assets/supabase.js"></script>
+    <script src="assets/nav.js"></script>
+    <script>
+        var client = window.supabaseClient;
+        async function checkUser() {
+            var { data, error } = await client.auth.getUser();
+            if (error || !data.user) { window.location.href = 'login.html'; } 
+            else {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('confessions-area').style.display = 'block';
+                loadConfessions();
+            }
+        }
+        async function loadConfessions() {
+            var { data, error } = await client.from('confessions').select('*').order('created_at', { ascending: false });
+            var list = document.getElementById('list-area');
+            if (error) { list.innerHTML = '<p style="color: var(--red);">Error: ' + error.message + '</p>'; return; }
+            if (data.length === 0) { list.innerHTML = '<p style="font-style: italic; color: var(--text-secondary);">No secrets yet.</p>'; return; }
+            var htmlString = '';
+            for (var i = 0; i < data.length; i++) {
+                var item = data[i];
+                var dateStr = new Date(item.created_at).toLocaleDateString();
+                htmlString += '<div class="confession-card animate-in"><div class="confession-date">' + dateStr + '</div><p>' + item.content + '</p></div>';
+            }
+            list.innerHTML = htmlString;
+        }
+        document.getElementById('submit-btn').addEventListener('click', async () => {
+            var text = document.getElementById('new-confession').value;
+            if (!text) return;
+            var btn = document.getElementById('submit-btn'); btn.textContent = 'Posting...';
+            var userResponse = await client.auth.getUser();
+            if (!userResponse.data.user) { window.location.href = 'login.html'; return; }
+            var { error } = await client.from('confessions').insert([{ content: text, user_id: userResponse.data.user.id }]);
+            if (error) { alert("Error: " + error.message); btn.textContent = 'Post Confession'; } 
+            else { document.getElementById('new-confession').value = ''; btn.textContent = 'Post Confession'; loadConfessions(); }
+        });
+        document.getElementById('logout-btn').addEventListener('click', async () => { await client.auth.signOut(); window.location.href = 'login.html'; });
+        checkUser();
+    </script>
+</body>
+</html>
